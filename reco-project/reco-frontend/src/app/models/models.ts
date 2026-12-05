@@ -1,10 +1,24 @@
+export type TypeOeuvre = 'FILM' | 'SERIE' | 'LIVRE' | 'PODCAST';
+
+export const TYPES_OEUVRE: { valeur: TypeOeuvre; libelle: string; pluriel: string }[] = [
+  { valeur: 'FILM', libelle: 'Film', pluriel: 'films' },
+  { valeur: 'SERIE', libelle: 'Série', pluriel: 'séries' },
+  { valeur: 'LIVRE', libelle: 'Livre', pluriel: 'livres' },
+  { valeur: 'PODCAST', libelle: 'Podcast', pluriel: 'podcasts' }
+];
+
+export function libelleType(type: TypeOeuvre): string {
+  return TYPES_OEUVRE.find(t => t.valeur === type)?.libelle ?? type;
+}
+
 export interface Oeuvre {
   id: number;
   titre: string;
-  type: 'FILM' | 'LIVRE';
+  type: TypeOeuvre;
   genre: string;
-  annee: number;
+  annee: number | null;
   description: string;
+  ajoutePar?: string | null;
 }
 
 export interface Utilisateur {

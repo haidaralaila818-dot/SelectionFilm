@@ -3,6 +3,7 @@ package com.laila.reco.controller;
 import com.laila.reco.model.Oeuvre;
 import com.laila.reco.repository.OeuvreRepository;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,8 +33,14 @@ public class OeuvreController {
     }
 
     @PostMapping
-    public Oeuvre create(@Valid @RequestBody Oeuvre oeuvre) {
-        return oeuvreRepository.save(oeuvre);
+    public ResponseEntity<?> create(@Valid @RequestBody Oeuvre oeuvre) {
+        if (oeuvreRepository.existsByTitreIgnoreCaseAndType(oeuvre.getTitre().trim(), oeuvre.getType())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("Cette œuvre existe déjà dans le catalogue.");
+        }
+        oeuvre.setId(null); // une création ne doit jamais écraser une œuvre existante
+        oeuvre.setTitre(oeuvre.getTitre().trim());
+        return ResponseEntity.ok(oeuvreRepository.save(oeuvre));
     }
 
     @PutMapping("/{id}")

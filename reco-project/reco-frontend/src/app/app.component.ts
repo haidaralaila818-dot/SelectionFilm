@@ -11,40 +11,58 @@ import { RecommandationsComponent } from './components/recommandations/recommand
   standalone: true,
   imports: [CommonModule, FormsModule, OeuvreListComponent, RecommandationsComponent],
   template: `
-    <div class="container">
-      <h1>🎬 📚 Reco Films &amp; Livres</h1>
+    <div class="page">
+      <header class="entete">
+        <div class="marque">
+          <h1>Reco</h1>
+          <p>films, séries, livres et podcasts</p>
+        </div>
 
-      <div class="card">
-        <label>
-          Utilisateur :
-          <select [(ngModel)]="utilisateurIdCourant" (ngModelChange)="onUtilisateurChange()">
-            <option *ngFor="let u of utilisateurs" [ngValue]="u.id">{{ u.nom }}</option>
-          </select>
+        <div class="profil">
+          <label class="champ">
+            <span>Profil</span>
+            <select [(ngModel)]="utilisateurIdCourant" (ngModelChange)="onUtilisateurChange()">
+              <option *ngFor="let u of utilisateurs" [ngValue]="u.id">{{ u.nom }}</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn--calme" (click)="afficherFormulaire = !afficherFormulaire">
+            {{ afficherFormulaire ? 'Annuler' : 'Nouveau profil' }}
+          </button>
+        </div>
+      </header>
+
+      <form *ngIf="afficherFormulaire" class="formulaire" (ngSubmit)="creerUtilisateur()">
+        <label class="champ">
+          <span>Nom</span>
+          <input name="nom" [(ngModel)]="nouveau.nom" required>
         </label>
-        <button (click)="afficherFormulaire = !afficherFormulaire">
-          {{ afficherFormulaire ? 'Annuler' : 'Nouvel utilisateur' }}
-        </button>
+        <label class="champ">
+          <span>Email</span>
+          <input name="email" type="email" [(ngModel)]="nouveau.email" required>
+        </label>
+        <label class="champ">
+          <span>Mot de passe</span>
+          <input name="mdp" type="password" [(ngModel)]="nouveau.motDePasse" required>
+        </label>
+        <button type="submit" class="btn">Créer le profil</button>
+        <p class="alerte" role="alert" *ngIf="erreur">{{ erreur }}</p>
+      </form>
 
-        <form *ngIf="afficherFormulaire" (ngSubmit)="creerUtilisateur()" style="margin-top:12px">
-          <input name="nom" placeholder="Nom" [(ngModel)]="nouveau.nom" required>
-          <input name="email" type="email" placeholder="Email" [(ngModel)]="nouveau.email" required>
-          <input name="mdp" type="password" placeholder="Mot de passe" [(ngModel)]="nouveau.motDePasse" required>
-          <button type="submit">Créer</button>
-          <p *ngIf="erreur" style="color:#b91c1c">{{ erreur }}</p>
-        </form>
-      </div>
-
-      <ng-container *ngIf="utilisateurIdCourant !== null">
+      <main *ngIf="utilisateurIdCourant !== null; else aucunProfil">
         <app-recommandations
           [utilisateurId]="utilisateurIdCourant"
+          [nomUtilisateur]="utilisateurCourant?.nom ?? ''"
           [rafraichir]="compteurRafraichissement"></app-recommandations>
-        <h2>Catalogue</h2>
+
         <app-oeuvre-list
           [utilisateurId]="utilisateurIdCourant"
+          [nomUtilisateur]="utilisateurCourant?.nom ?? ''"
           (noteEnregistree)="compteurRafraichissement = compteurRafraichissement + 1"></app-oeuvre-list>
-      </ng-container>
+      </main>
 
-      <p *ngIf="utilisateurIdCourant === null">Crée un premier utilisateur pour commencer.</p>
+      <ng-template #aucunProfil>
+        <p class="vide section">Crée un premier profil pour noter des œuvres et recevoir des recommandations.</p>
+      </ng-template>
     </div>
   `
 })
@@ -58,6 +76,10 @@ export class AppComponent implements OnInit {
   erreur = '';
 
   constructor(private utilisateurService: UtilisateurService) {}
+
+  get utilisateurCourant(): Utilisateur | undefined {
+    return this.utilisateurs.find(u => u.id === this.utilisateurIdCourant);
+  }
 
   ngOnInit(): void {
     this.chargerUtilisateurs();
@@ -86,7 +108,7 @@ export class AppComponent implements OnInit {
         this.afficherFormulaire = false;
         this.chargerUtilisateurs(cree.id);
       },
-      error: () => (this.erreur = "Impossible de créer l'utilisateur (email déjà utilisé ou champ invalide).")
+      error: () => (this.erreur = "Impossible de créer le profil : cet email est peut-être déjà utilisé, ou un champ est invalide.")
     });
   }
 }

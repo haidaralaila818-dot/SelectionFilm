@@ -1,9 +1,8 @@
 package com.laila.reco.service;
 
 import com.laila.reco.dto.OeuvreRecommandee;
-import com.laila.reco.model.Note;
-import com.laila.reco.model.Oeuvre;
 import com.laila.reco.repository.NoteRepository;
+import com.laila.reco.repository.NoteSimple;
 import com.laila.reco.repository.OeuvreRepository;
 import org.springframework.stereotype.Service;
 
@@ -29,14 +28,14 @@ public class RecommandationService {
      *    pondéré par la similarité des autres utilisateurs qui l'ont notée
      */
     public List<OeuvreRecommandee> recommander(Long utilisateurId, int limite) {
-        List<Note> toutesLesNotes = noteRepository.findAll();
+        List<NoteSimple> toutesLesNotes = noteRepository.findAllSimples();
 
         // Construction de la matrice utilisateur -> (oeuvreId -> valeur)
         Map<Long, Map<Long, Double>> notesParUtilisateur = new HashMap<>();
-        for (Note note : toutesLesNotes) {
+        for (NoteSimple note : toutesLesNotes) {
             notesParUtilisateur
-                    .computeIfAbsent(note.getUtilisateur().getId(), k -> new HashMap<>())
-                    .put(note.getOeuvre().getId(), note.getValeur().doubleValue());
+                    .computeIfAbsent(note.getUtilisateurId(), k -> new HashMap<>())
+                    .put(note.getOeuvreId(), note.getValeur().doubleValue());
         }
 
         Map<Long, Double> notesCible = notesParUtilisateur.getOrDefault(utilisateurId, Collections.emptyMap());
@@ -118,12 +117,12 @@ public class RecommandationService {
 
     /** Solution de repli : les oeuvres les mieux notées en moyenne, hors celles déjà notées */
     private List<OeuvreRecommandee> recommanderParPopularite(Set<Long> exclues, int limite) {
-        List<Note> toutesLesNotes = noteRepository.findAll();
+        List<NoteSimple> toutesLesNotes = noteRepository.findAllSimples();
         Map<Long, List<Double>> notesParOeuvre = new HashMap<>();
-        for (Note note : toutesLesNotes) {
-            if (exclues.contains(note.getOeuvre().getId())) continue;
+        for (NoteSimple note : toutesLesNotes) {
+            if (exclues.contains(note.getOeuvreId())) continue;
             notesParOeuvre
-                    .computeIfAbsent(note.getOeuvre().getId(), k -> new ArrayList<>())
+                    .computeIfAbsent(note.getOeuvreId(), k -> new ArrayList<>())
                     .add(note.getValeur().doubleValue());
         }
 

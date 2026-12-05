@@ -1,6 +1,7 @@
 package com.laila.reco.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.HashSet;
 import java.util.Set;
 
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @Entity
 @Table(name = "oeuvres")
 public class Oeuvre {
@@ -19,8 +21,11 @@ public class Oeuvre {
     @NotBlank
     private String titre;
 
+    // Colonne en varchar (et non en ENUM MySQL) pour pouvoir ajouter de nouveaux types plus tard
+    // sans migration de la base.
     @NotNull
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
     private TypeOeuvre type;
 
     private String genre;
@@ -29,6 +34,9 @@ public class Oeuvre {
 
     @Column(length = 1000)
     private String description;
+
+    // Nom de la personne qui a ajouté l'œuvre au catalogue (vide pour les œuvres du seed)
+    private String ajoutePar;
 
     // Relation inverse ignorée en JSON pour éviter les boucles infinies
     @JsonIgnore
@@ -92,6 +100,14 @@ public class Oeuvre {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getAjoutePar() {
+        return ajoutePar;
+    }
+
+    public void setAjoutePar(String ajoutePar) {
+        this.ajoutePar = ajoutePar;
     }
 
     public Set<Note> getNotes() {

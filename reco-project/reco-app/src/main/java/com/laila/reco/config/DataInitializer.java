@@ -11,14 +11,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Remplit la base avec des données de démonstration au premier démarrage.
- * Ne fait rien si la base contient déjà des œuvres ou des utilisateurs.
+ * Remplit la base avec des données de démonstration au démarrage.
  *
- * Pour repartir de zéro avec Docker : docker compose down -v
+ * - Idempotent : chaque œuvre (par titre), utilisateur (par email) et note (par couple
+ *   utilisateur/œuvre) n'est créé que s'il n'existe pas déjà. Une base à moitié remplie
+ *   par un démarrage précédent est donc complétée au lieu d'être ignorée.
+ * - Transactionnel : tout ou rien, pas de seed partiel.
+ * - En cas d'erreur, la cause complète est écrite dans les logs sans arrêter l'application.
  */
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -28,23 +34,69 @@ public class DataInitializer implements CommandLineRunner {
     private final OeuvreRepository oeuvreRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final NoteRepository noteRepository;
+    private final PlatformTransactionManager transactionManager;
 
     public DataInitializer(OeuvreRepository oeuvreRepository,
                            UtilisateurRepository utilisateurRepository,
-                           NoteRepository noteRepository) {
+                           NoteRepository noteRepository,
+                           PlatformTransactionManager transactionManager) {
         this.oeuvreRepository = oeuvreRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.noteRepository = noteRepository;
+        this.transactionManager = transactionManager;
     }
 
     @Override
     public void run(String... args) {
-        if (oeuvreRepository.count() > 0 || utilisateurRepository.count() > 0) {
-            log.info("Base déjà remplie : seed ignoré.");
-            return;
+        try {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> seed());
+        } catch (Exception e) {
+            log.error("SEED ECHOUE : aucune donnée de démonstration n'a été enregistrée par ce démarrage.", e);
+        }
+    }
+
+    private void seed() {
+        List<Oeuvre> oeuvres = new ArrayList<>();
+        int oeuvresCreees = 0;
+        for (Oeuvre modele : catalogue()) {
+            Oeuvre existante = oeuvreRepository.findFirstByTitre(modele.getTitre()).orElse(null);
+            if (existante == null) {
+                existante = oeuvreRepository.save(modele);
+                oeuvresCreees++;
+            }
+            oeuvres.add(existante);
         }
 
-        List<Oeuvre> oeuvres = oeuvreRepository.saveAll(List.of(
+        List<Utilisateur> utilisateurs = new ArrayList<>();
+        int utilisateursCrees = 0;
+        for (Utilisateur modele : personnes()) {
+            Utilisateur existant = utilisateurRepository.findByEmail(modele.getEmail()).orElse(null);
+            if (existant == null) {
+                existant = utilisateurRepository.save(modele);
+                utilisateursCrees++;
+            }
+            utilisateurs.add(existant);
+        }
+
+        int notesCreees = 0;
+        for (int[] n : notes()) {
+            Utilisateur utilisateur = utilisateurs.get(n[0]);
+            Oeuvre oeuvre = oeuvres.get(n[1]);
+            boolean dejaNotee = noteRepository
+                    .findByUtilisateurIdAndOeuvreId(utilisateur.getId(), oeuvre.getId())
+                    .isPresent();
+            if (!dejaNotee) {
+                noteRepository.save(new Note(utilisateur, oeuvre, n[2]));
+                notesCreees++;
+            }
+        }
+
+        log.info("Seed terminé : {} œuvres, {} utilisateurs, {} notes créés ({} œuvres, {} utilisateurs en base au total).",
+                oeuvresCreees, utilisateursCrees, notesCreees, oeuvres.size(), utilisateurs.size());
+    }
+
+    private List<Oeuvre> catalogue() {
+        return List.of(
                 new Oeuvre("Inception", TypeOeuvre.FILM, "Science-fiction", 2010,
                         "Un voleur spécialisé dans l'infiltration des rêves doit implanter une idée dans l'esprit d'une cible."),
                 new Oeuvre("Interstellar", TypeOeuvre.FILM, "Science-fiction", 2014,
@@ -74,40 +126,41 @@ public class DataInitializer implements CommandLineRunner {
                 new Oeuvre("Les Soleils des indépendances", TypeOeuvre.LIVRE, "Roman", 1968,
                         "Un prince malinké déchu peine à trouver sa place dans une Afrique nouvellement indépendante."),
                 new Oeuvre("Le Devoir de violence", TypeOeuvre.LIVRE, "Roman historique", 1968,
-                        "Une fresque sombre de l'histoire d'un empire africain imaginaire, du Moyen Âge à la colonisation.")
-        ));
+                        "Une fresque sombre de l'histoire d'un empire africain imaginaire, du Moyen Âge à la colonisation."),
+                // Index 15 à 17 : les séries (les indices du tableau de notes en dépendent)
+                new Oeuvre("Squid Game", TypeOeuvre.SERIE, "Thriller", 2021,
+                        "Des personnes endettées acceptent de participer à des jeux d'enfants mortels pour gagner une fortune."),
+                new Oeuvre("La Casa de Papel", TypeOeuvre.SERIE, "Action", 2017,
+                        "Un groupe de braqueurs mené par le Professeur s'attaque à la Fabrique nationale de la monnaie et du timbre d'Espagne."),
+                new Oeuvre("Stranger Things", TypeOeuvre.SERIE, "Science-fiction", 2016,
+                        "Dans une petite ville américaine, la disparition d'un enfant révèle des expériences secrètes et des phénomènes surnaturels.")
+        );
+    }
 
-        List<Utilisateur> utilisateurs = utilisateurRepository.saveAll(List.of(
+    private List<Utilisateur> personnes() {
+        return List.of(
                 new Utilisateur("Aminata", "aminata@example.com", "demo1234"),
                 new Utilisateur("Moussa", "moussa@example.com", "demo1234"),
                 new Utilisateur("Fatoumata", "fatoumata@example.com", "demo1234"),
                 new Utilisateur("Ibrahim", "ibrahim@example.com", "demo1234"),
                 new Utilisateur("Awa", "awa@example.com", "demo1234")
-        ));
+        );
+    }
 
-        // {indexUtilisateur, indexOeuvre, valeur}
-        // Deux "familles de goûts" : science-fiction/thriller (Aminata, Moussa) et romance/romans (Fatoumata, Awa),
-        // Ibrahim fait le pont entre les deux.
-        int[][] notes = {
-                // Aminata : peu de notes, pour que l'algorithme ait des choses à lui recommander
+    /**
+     * {indexUtilisateur, indexOeuvre, valeur}
+     * Deux familles de goûts : science-fiction/thriller (Aminata, Moussa) et romance/romans (Fatoumata, Awa).
+     * Ibrahim fait le pont entre les deux. Aminata a peu de notes pour avoir des recommandations à recevoir.
+     */
+    private int[][] notes() {
+        return new int[][]{
                 {0, 0, 5}, {0, 1, 5}, {0, 2, 4}, {0, 5, 2}, {0, 9, 5},
-                // Moussa
                 {1, 0, 5}, {1, 1, 4}, {1, 2, 5}, {1, 3, 5}, {1, 9, 4}, {1, 8, 3}, {1, 11, 4},
-                // Fatoumata
                 {2, 5, 5}, {2, 6, 5}, {2, 7, 4}, {2, 4, 5}, {2, 12, 5}, {2, 8, 4}, {2, 0, 2},
-                // Ibrahim
                 {3, 0, 4}, {3, 2, 4}, {3, 3, 4}, {3, 4, 4}, {3, 10, 5}, {3, 13, 4}, {3, 14, 4},
-                // Awa
-                {4, 6, 4}, {4, 7, 5}, {4, 5, 4}, {4, 12, 5}, {4, 13, 5}, {4, 11, 5}, {4, 10, 4}
+                {4, 6, 4}, {4, 7, 5}, {4, 5, 4}, {4, 12, 5}, {4, 13, 5}, {4, 11, 5}, {4, 10, 4},
+                // Séries
+                {0, 15, 4}, {0, 17, 5}, {1, 15, 5}, {1, 16, 4}, {2, 16, 3}, {3, 15, 4}, {3, 17, 5}, {4, 16, 4}
         };
-
-        List<Note> toutesLesNotes = new java.util.ArrayList<>();
-        for (int[] n : notes) {
-            toutesLesNotes.add(new Note(utilisateurs.get(n[0]), oeuvres.get(n[1]), n[2]));
-        }
-        noteRepository.saveAll(toutesLesNotes);
-
-        log.info("Seed terminé : {} œuvres, {} utilisateurs, {} notes.",
-                oeuvres.size(), utilisateurs.size(), toutesLesNotes.size());
     }
 }
