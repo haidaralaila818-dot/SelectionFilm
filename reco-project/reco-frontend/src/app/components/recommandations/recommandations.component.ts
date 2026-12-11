@@ -46,7 +46,7 @@ export class RecommandationsComponent implements OnChanges {
   constructor(private recommandationService: RecommandationService) {}
 
   ngOnChanges(): void {
-    this.recommandationService.getRecommandations(this.utilisateurId).subscribe({
+    this.recommandationService.getRecommandations().subscribe({
       next: data => {
         this.erreur = false;
         this.recommandations = data;

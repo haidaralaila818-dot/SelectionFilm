@@ -136,7 +136,7 @@ export class OeuvreListComponent implements OnInit, OnChanges {
     this.notesChoisies[oeuvreId] = valeur;
     this.erreur = '';
 
-    this.noteService.noter({ utilisateurId: this.utilisateurId, oeuvreId, valeur }).subscribe({
+    this.noteService.noter({ oeuvreId, valeur }).subscribe({
       next: () => this.noteEnregistree.emit(),
       error: () => {
         this.notesChoisies[oeuvreId] = precedente;
@@ -161,8 +161,7 @@ export class OeuvreListComponent implements OnInit, OnChanges {
         type: this.nouvelle.type,
         genre: this.nouvelle.genre.trim(),
         annee: this.nouvelle.annee,
-        description: this.nouvelle.description.trim(),
-        ajoutePar: this.nomUtilisateur || null
+        description: this.nouvelle.description.trim()
       })
       .subscribe({
         next: cree => {

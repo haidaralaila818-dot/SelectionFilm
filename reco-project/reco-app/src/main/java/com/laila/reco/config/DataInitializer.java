@@ -10,6 +10,7 @@ import com.laila.reco.repository.UtilisateurRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,15 +36,18 @@ public class DataInitializer implements CommandLineRunner {
     private final UtilisateurRepository utilisateurRepository;
     private final NoteRepository noteRepository;
     private final PlatformTransactionManager transactionManager;
+    private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(OeuvreRepository oeuvreRepository,
                            UtilisateurRepository utilisateurRepository,
                            NoteRepository noteRepository,
-                           PlatformTransactionManager transactionManager) {
+                           PlatformTransactionManager transactionManager,
+                           PasswordEncoder passwordEncoder) {
         this.oeuvreRepository = oeuvreRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.noteRepository = noteRepository;
         this.transactionManager = transactionManager;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -72,8 +76,13 @@ public class DataInitializer implements CommandLineRunner {
         for (Utilisateur modele : personnes()) {
             Utilisateur existant = utilisateurRepository.findByEmail(modele.getEmail()).orElse(null);
             if (existant == null) {
+                modele.setMotDePasse(passwordEncoder.encode(modele.getMotDePasse()));
                 existant = utilisateurRepository.save(modele);
                 utilisateursCrees++;
+            } else if (!existant.getMotDePasse().startsWith("$2")) {
+                // Compte créé avant l'authentification : mot de passe encore en clair, on le hache
+                existant.setMotDePasse(passwordEncoder.encode(existant.getMotDePasse()));
+                utilisateurRepository.save(existant);
             }
             utilisateurs.add(existant);
         }

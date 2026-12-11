@@ -1,10 +1,13 @@
 package com.laila.reco.controller;
 
 import com.laila.reco.model.Oeuvre;
+import com.laila.reco.model.Utilisateur;
 import com.laila.reco.repository.OeuvreRepository;
+import com.laila.reco.repository.UtilisateurRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,8 +19,11 @@ public class OeuvreController {
 
     private final OeuvreRepository oeuvreRepository;
 
-    public OeuvreController(OeuvreRepository oeuvreRepository) {
+    private final UtilisateurRepository utilisateurRepository;
+
+    public OeuvreController(OeuvreRepository oeuvreRepository, UtilisateurRepository utilisateurRepository) {
         this.oeuvreRepository = oeuvreRepository;
+        this.utilisateurRepository = utilisateurRepository;
     }
 
     @GetMapping
@@ -33,12 +39,14 @@ public class OeuvreController {
     }
 
     @PostMapping
-    public ResponseEntity<?> create(@Valid @RequestBody Oeuvre oeuvre) {
+    public ResponseEntity<?> create(@Valid @RequestBody Oeuvre oeuvre, Authentication auth) {
         if (oeuvreRepository.existsByTitreIgnoreCaseAndType(oeuvre.getTitre().trim(), oeuvre.getType())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("Cette œuvre existe déjà dans le catalogue.");
         }
-        oeuvre.setId(null); // une création ne doit jamais écraser une œuvre existante
+        oeuvre.setId(null);
+        // « Ajouté par » vient du jeton, pas du navigateur : impossible à falsifier
+        oeuvre.setAjoutePar(utilisateurRepository.findByEmail(auth.getName()).map(Utilisateur::getNom).orElse(null)); // une création ne doit jamais écraser une œuvre existante
         oeuvre.setTitre(oeuvre.getTitre().trim());
         return ResponseEntity.ok(oeuvreRepository.save(oeuvre));
     }

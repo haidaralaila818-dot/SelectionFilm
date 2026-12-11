@@ -28,7 +28,6 @@ export interface Utilisateur {
 }
 
 export interface NoteRequest {
-  utilisateurId: number;
   oeuvreId: number;
   valeur: number;
 }

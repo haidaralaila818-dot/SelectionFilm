@@ -9,7 +9,8 @@ const API_URL = 'http://localhost:8080/api/recommandations';
 export class RecommandationService {
   constructor(private http: HttpClient) {}
 
-  getRecommandations(utilisateurId: number, limite = 10): Observable<OeuvreRecommandee[]> {
-    return this.http.get<OeuvreRecommandee[]>(`${API_URL}/${utilisateurId}?limite=${limite}`);
+  getRecommandations(limite = 10): Observable<OeuvreRecommandee[]> {
+    // La personne est identifiée par le jeton ajouté par l'intercepteur
+    return this.http.get<OeuvreRecommandee[]>(`${API_URL}?limite=${limite}`);
   }
 }

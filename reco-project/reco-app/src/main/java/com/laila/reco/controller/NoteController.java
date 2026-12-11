@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,8 +34,6 @@ public class NoteController {
     }
 
     public static class NoteRequest {
-        @NotNull
-        public Long utilisateurId;
         @NotNull
         public Long oeuvreId;
         @NotNull
@@ -59,9 +58,9 @@ public class NoteController {
     }
 
     @PostMapping
-    public ResponseEntity<?> create(@Valid @RequestBody NoteRequest request) {
-        Utilisateur utilisateur = utilisateurRepository.findById(request.utilisateurId)
-                .orElse(null);
+    public ResponseEntity<?> create(@Valid @RequestBody NoteRequest request, Authentication auth) {
+        // La note est toujours enregistrée au nom de la personne connectée (identifiée par son jeton)
+        Utilisateur utilisateur = utilisateurRepository.findByEmail(auth.getName()).orElse(null);
         Oeuvre oeuvre = oeuvreRepository.findById(request.oeuvreId)
                 .orElse(null);
 
@@ -69,7 +68,7 @@ public class NoteController {
             return ResponseEntity.badRequest().body("Utilisateur ou œuvre introuvable");
         }
 
-        Note note = noteRepository.findByUtilisateurIdAndOeuvreId(request.utilisateurId, request.oeuvreId)
+        Note note = noteRepository.findByUtilisateurIdAndOeuvreId(utilisateur.getId(), request.oeuvreId)
                 .orElse(new Note(utilisateur, oeuvre, request.valeur));
         note.setValeur(request.valeur);
 

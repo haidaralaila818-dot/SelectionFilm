@@ -22,6 +22,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/reco_db?createDatabaseIfNotExist=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       mysql-db:
         condition: service_healthy
