@@ -92,8 +92,8 @@ ng serve
 > Ajouter ici 2 ou 3 captures : liste des œuvres, notation, page de recommandations.
 
 ```
-![Liste des oeuvres](docs/liste.png)
-![Liste des recommandations](docs/recommandations.png)
+![Liste des oeuvres](reco-project/docs/liste.png)
+![Liste des recommandations](reco-project/docs/recommandations.png)
 ```
 
 ## Pistes d'amélioration
