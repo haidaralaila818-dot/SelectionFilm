@@ -87,9 +87,7 @@ npm install
 ng serve
 ```
 
-## Captures d'écran
-
-> Ajouter ici 2 ou 3 captures : liste des œuvres, notation, page de recommandations.
+## Captures 
 
 ```
 ![Liste des oeuvres](reco-project/docs/liste.png)
