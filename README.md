@@ -89,10 +89,10 @@ ng serve
 
 ## Captures 
 
-```
+
 ![Liste des oeuvres](reco-project/docs/liste.png)
 ![Liste des recommandations](reco-project/docs/recommandations.png)
-```
+
 
 ## Pistes d'amélioration
 
